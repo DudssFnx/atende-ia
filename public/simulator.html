@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atende IA — Simulador ESSENZA</title>
+<style>
+  :root{
+    --base:#f3eee6; --secundaria:#33473c; --destaque:#b76e58;
+    --texto:#26302a; --texto-suave:#6d766f;
+    --bolha-cliente:#dfe9dc; --bolha-ia:#ffffff; --fundo-chat:#e9e2d4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--base);color:var(--texto)}
+  .wrap{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;background:var(--fundo-chat);border-left:1px solid #d8cfbc;border-right:1px solid #d8cfbc}
+  header{background:var(--secundaria);color:#f3eee6;padding:14px 16px}
+  header h1{font-size:20px;margin:0;letter-spacing:.02em;font-weight:600}
+  header p{margin:2px 0 0;font-family:system-ui,sans-serif;font-size:12px;opacity:.85}
+  .mode{font-family:system-ui,sans-serif;font-size:11px;background:var(--destaque);color:#fff;border-radius:2px;padding:2px 7px;margin-left:8px;vertical-align:middle}
+  .ident{padding:10px 12px;background:#fff8ee;display:flex;gap:8px;border-bottom:1px solid #ddd2bd}
+  .ident input{flex:1;min-width:0;padding:9px;border:1px solid #c9bda2;border-radius:4px;font-family:system-ui,sans-serif;font-size:14px;min-height:44px}
+  #chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:82%;padding:9px 12px;font-family:system-ui,sans-serif;font-size:15px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+  .msg.ia{background:var(--bolha-ia);align-self:flex-start;border-radius:2px 10px 10px 10px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+  .msg.eu{background:var(--bolha-cliente);align-self:flex-end;border-radius:10px 2px 10px 10px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+  .tool{align-self:flex-start;font-family:system-ui,sans-serif;font-size:11px;color:var(--secundaria);border:1px solid var(--secundaria);border-radius:20px;padding:2px 9px;background:transparent}
+  .handoff{align-self:center;font-family:system-ui,sans-serif;font-size:12px;color:#fff;background:var(--destaque);border-radius:4px;padding:5px 10px}
+  .sugestoes{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#fff8ee;border-top:1px solid #ddd2bd}
+  .sugestoes button{font-family:system-ui,sans-serif;font-size:13px;border:1px solid var(--secundaria);color:var(--secundaria);background:transparent;border-radius:20px;padding:7px 12px;cursor:pointer;min-height:36px}
+  .sugestoes button:hover,.sugestoes button:focus-visible{background:var(--secundaria);color:#fff}
+  form{display:flex;gap:8px;padding:10px 12px;background:#fff8ee;border-top:1px solid #ddd2bd}
+  form input{flex:1;padding:11px;border:1px solid #c9bda2;border-radius:24px;font-family:system-ui,sans-serif;font-size:15px;min-height:44px}
+  form button{background:var(--secundaria);color:#fff;border:0;border-radius:24px;padding:0 20px;font-family:system-ui,sans-serif;font-size:15px;cursor:pointer;min-height:44px}
+  form button:focus-visible,.sugestoes button:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}
+  .aviso{font-family:system-ui,sans-serif;font-size:11px;color:var(--texto-suave);text-align:center;padding:6px 12px 10px;background:#fff8ee}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ESSENZA Estética <span class="mode" id="mode">…</span></h1>
+    <p>Atende IA — simulador de WhatsApp (negócio fictício de demonstração)</p>
+  </header>
+  <div class="ident">
+    <input id="name" type="text" placeholder="Seu nome" autocomplete="name" aria-label="Seu nome">
+    <input id="phone" type="tel" placeholder="Telefone com DDD" autocomplete="tel" aria-label="Seu telefone">
+  </div>
+  <main id="chat" aria-live="polite"></main>
+  <div class="sugestoes">
+    <button type="button" data-q="Quanto custa limpeza de pele?">Quanto custa limpeza de pele?</button>
+    <button type="button" data-q="Quero agendar">Quero agendar</button>
+    <button type="button" data-q="Quais os horários livres para limpeza de pele amanhã?">Horários livres amanhã</button>
+    <button type="button" data-q="Meus agendamentos">Meus agendamentos</button>
+    <button type="button" data-q="Falar com humano">Falar com humano</button>
+  </div>
+  <form id="form">
+    <input id="text" type="text" placeholder="Digite uma mensagem" aria-label="Mensagem" autocomplete="off">
+    <button type="submit">Enviar</button>
+  </form>
+  <div class="aviso">Sem chave do Gemini, roda em modo demonstração local — as ferramentas de agendamento são reais e validam tudo no servidor.</div>
+</div>
+<script>
+const chatEl = document.getElementById('chat');
+const conversationId = 'sim-' + Math.random().toString(36).slice(2, 9);
+const toolLabels = {
+  consultar_horarios_livres: 'consultou horários livres',
+  criar_agendamento: 'criou agendamento',
+  buscar_meus_agendamentos: 'buscou agendamentos',
+  cancelar_agendamento: 'cancelou agendamento'
+};
+function add(cls, text){ const d=document.createElement('div'); d.className='msg '+cls; d.textContent=text; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; return d; }
+function addTool(name){ const d=document.createElement('div'); d.className='tool'; d.textContent='Ferramenta: '+(toolLabels[name]||name); chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; }
+function addHandoff(){ const d=document.createElement('div'); d.className='handoff'; d.textContent='Conversa encaminhada para atendimento humano'; chatEl.appendChild(d); }
+async function send(text){
+  if(!text.trim()) return;
+  add('eu', text);
+  const wait = add('ia', '…');
+  try{
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({conversationId, message:text,
+        phone: document.getElementById('phone').value.trim() || undefined,
+        name: document.getElementById('name').value.trim() || undefined})});
+    const data = await res.json();
+    wait.remove();
+    (data.toolsUsed||[]).forEach(t=>addTool(t.name));
+    add('ia', data.reply || data.error || 'Sem resposta.');
+    if(data.handoff) addHandoff();
+    if(data.mode) document.getElementById('mode').textContent = data.mode === 'gemini' ? 'Gemini' : 'modo demonstração';
+  }catch(e){ wait.textContent = 'Erro de conexão com o servidor.'; }
+}
+document.getElementById('form').addEventListener('submit', e=>{
+  e.preventDefault();
+  const input = document.getElementById('text');
+  send(input.value); input.value='';
+});
+document.querySelectorAll('.sugestoes button').forEach(b=>b.addEventListener('click', ()=>send(b.dataset.q)));
+fetch('/api/health').then(r=>r.json()).then(h=>{ document.getElementById('mode').textContent = h.mode === 'gemini' ? 'Gemini' : 'modo demonstração'; }).catch(()=>{});
+add('ia', 'Olá! Sou o atendente virtual da ESSENZA. Posso informar preços e tratamentos, consultar horários livres e agendar para você. Como posso ajudar?');
+</script>
+</body>
+</html>
