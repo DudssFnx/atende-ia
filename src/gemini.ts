@@ -20,6 +20,28 @@ REGRAS INEGOCIÁVEIS:
 5. Não dê diagnósticos nem fale de saúde além da descrição oficial do tratamento.
 6. Seja breve, cordial e em português do Brasil.`;
 
+function buildSystemPrompt(): string {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const iso = `${get("year")}-${get("month")}-${get("day")}`;
+  const longa = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+  return `${SYSTEM_PROMPT}
+
+DATA DE HOJE: ${iso} (${longa}, horário de Brasília). Converta qualquer data relativa do cliente ("hoje", "amanhã", "sexta-feira", "semana que vem") a partir desta data, e sempre passe datas às tools no formato AAAA-MM-DD. Nunca use outra data como "hoje".`;
+}
+
 export interface ChatInput {
   conversationId: string;
   message: string;
@@ -247,7 +269,7 @@ async function geminiChat(input: ChatInput, apiKey: string, bookingStore: Bookin
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
         contents,
         tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
       }),
